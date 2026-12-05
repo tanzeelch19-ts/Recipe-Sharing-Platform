@@ -1,9 +1,20 @@
 ﻿import mongoose from "mongoose";
 
-// MongoDB se connect karta hai. Connect na ho to server start nahi hota.
-export async function connectDB() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error("MONGODB_URI is not set in server/.env");
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
-  console.log("MongoDB connected:", mongoose.connection.name);
+let connecting = null;
+
+// Serverless par connection ek hi baar banta hai aur har request mein dobara nahi banta
+export function connectDB() {
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  if (!connecting) {
+    const uri = process.env.MONGODB_URI;
+    if (!uri) return Promise.reject(new Error("MONGODB_URI is not set"));
+    connecting = mongoose
+      .connect(uri, { serverSelectionTimeoutMS: 10000 })
+      .then(() => console.log("MongoDB connected:", mongoose.connection.name))
+      .catch((err) => {
+        connecting = null;
+        throw err;
+      });
+  }
+  return connecting;
 }
