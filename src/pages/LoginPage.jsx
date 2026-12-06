@@ -41,7 +41,9 @@ export default function LoginPage() {
   const { user, login, register } = useAuth();
   const toast = useToast();
   const location = useLocation();
-  const from = location.state?.from ?? "/";
+
+  // ProtectedRoute jab login par bhejta hai, to wo "from" mein wapas jaane ka path rakhta hai
+  const from = location.state?.from || "/";
 
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
@@ -49,12 +51,11 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // Login ho chuka user: wahan bhejo jahan se aaya tha
   if (user) return <Navigate to={from} replace />;
 
   const isLogin = mode === "login";
-  // Login fail hone par (galat email ya password) register ka hint dikhayein
   const failedLogin = isLogin && Boolean(error) && /incorrect/i.test(error);
-
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
   function switchMode(next) {
@@ -95,7 +96,6 @@ export default function LoginPage() {
 
   return (
     <div className="grid overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xl lg:grid-cols-[1.05fr_1fr] dark:border-stone-800 dark:bg-stone-900">
-      {/* Brand panel (sirf bade screen par) */}
       <aside className="relative hidden overflow-hidden p-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute inset-0 bg-gradient-to-br from-teal-700 via-teal-800 to-stone-900" />
         <div
@@ -128,7 +128,6 @@ export default function LoginPage() {
         </ul>
       </aside>
 
-      {/* Form panel */}
       <section className="flex flex-col justify-center p-6 sm:p-10">
         <div className="mx-auto w-full max-w-sm space-y-7">
           <div className="flex items-center gap-2 lg:hidden">

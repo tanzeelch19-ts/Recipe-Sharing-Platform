@@ -4,3 +4,5 @@ dist
 .env.*
 *.log
 public/images/recipes/*.tmp
+.vercel
+.env*
