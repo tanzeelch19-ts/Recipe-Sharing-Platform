@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from "react";
+﻿import { useConfirm } from "../components/ConfirmDialog.jsx";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Beef,
@@ -128,6 +129,7 @@ export default function MealPlanner() {
   const { recipes } = useRecipes();
   const { plan, rules, resolve, setSlot, resetSlot, addRule, removeRule, copyWeek } = useMealPlan();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const [view, setView] = useState("week");
   const [weekOffset, setWeekOffset] = useState(0);
@@ -217,9 +219,9 @@ export default function MealPlanner() {
     toast("Rule added. It will repeat every week.");
   }
 
-  function copyPrevious() {
+  async function copyPrevious() {
     if (prevCount === 0) return;
-    if (window.confirm("Copy last week manual meals to this week? This week manual meals will be replaced.")) {
+    if (await confirm("Copy last week manual meals to this week? This week manual meals will be replaced.")) {
       copyWeek(prevISO, weekISO);
       toast("Last week plan copied");
     }
@@ -653,5 +655,6 @@ export default function MealPlanner() {
     </div>
   );
 }
+
 
 

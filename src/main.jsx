@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
+import { ConfirmProvider } from "./components/ConfirmDialog.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { RecipeProvider } from "./context/RecipeContext.jsx";
 import "./index.css";
@@ -18,11 +19,13 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <ToastProvider>
-        <AuthProvider>
-          <RecipeProvider>
-            <App />
-          </RecipeProvider>
-        </AuthProvider>
+        <ConfirmProvider>
+          <AuthProvider>
+            <RecipeProvider>
+              <App />
+            </RecipeProvider>
+          </AuthProvider>
+        </ConfirmProvider>
       </ToastProvider>
     </BrowserRouter>
   </StrictMode>

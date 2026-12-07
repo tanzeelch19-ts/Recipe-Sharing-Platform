@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+﻿import { useConfirm } from "./ConfirmDialog.jsx";
+import { useState } from "react";
 import { Star, Trash2 } from "lucide-react";
 import { useRecipes } from "../context/RecipeContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -33,6 +34,7 @@ function Stars({ value, onChange, size = "h-4 w-4" }) {
 }
 
 export default function ReviewsSection({ recipe }) {
+  const confirm = useConfirm();
   const { user } = useAuth();
   const { ratingOf, addReview, deleteReview } = useRecipes();
   const reviews = recipe.reviews ?? [];
@@ -138,7 +140,7 @@ export default function ReviewsSection({ recipe }) {
                     {canDelete && (
                       <button
                         type="button"
-                        onClick={() => deleteReview(recipe.id, r.id)}
+                        onClick={async () => { if (await confirm("Delete this review?")) deleteReview(recipe.id, r.id); }}
                         aria-label="Delete review"
                         className="text-stone-400 transition hover:text-rose-600"
                       >
@@ -158,4 +160,6 @@ export default function ReviewsSection({ recipe }) {
     </Card>
   );
 }
+
+
 

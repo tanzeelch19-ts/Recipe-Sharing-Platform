@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+﻿import { useConfirm } from "../components/ConfirmDialog.jsx";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Loader2, Plus, Sparkles, X } from "lucide-react";
 import { useRecipes, CATEGORIES, CUISINES, DIFFICULTIES, DIETARY } from "../context/RecipeContext.jsx";
@@ -23,6 +24,7 @@ const PHOTO_HINTS = {
 export default function RecipeForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const { user } = useAuth();
   const toast = useToast();
   const { getRecipe, addRecipe, updateRecipe, allIngredientNames, canEdit } = useRecipes();
@@ -130,6 +132,7 @@ export default function RecipeForm() {
       return;
     }
     setError("");
+    if (!(await confirm("Save this recipe?", { title: "Save recipe", confirmText: "Save" }))) return;
     setSaving(true);
 
     // Photo khali ho to title se apne aap dhoondo
@@ -459,6 +462,8 @@ export default function RecipeForm() {
     </form>
   );
 }
+
+
 
 
 

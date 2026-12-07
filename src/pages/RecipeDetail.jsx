@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useConfirm } from "../components/ConfirmDialog.jsx";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Clock, Copy, GitFork, Minus, Pencil, Plus, Printer, Star, Trash2, Users } from "lucide-react";
 import { useRecipes } from "../context/RecipeContext.jsx";
@@ -33,6 +34,7 @@ export default function RecipeDetail() {
     canEdit,
   } = useRecipes();
   const recipe = getRecipe(id);
+  const confirm = useConfirm();
   const { fetchRecipe } = useRecipes();
   useEffect(() => {
     if (!recipe) fetchRecipe(id);
@@ -82,8 +84,8 @@ export default function RecipeDetail() {
     if (newId) navigate(`/recipe/${newId}/edit`);
   }
 
-  function handleDelete() {
-    if (window.confirm(`"${recipe.title}" will be permanently deleted. Continue?`)) {
+  async function handleDelete() {
+    if (await confirm(`"${recipe.title}" will be permanently deleted. Continue?`)) {
       deleteRecipe(recipe.id);
       navigate("/");
     }
@@ -297,6 +299,7 @@ export default function RecipeDetail() {
     </article>
   );
 }
+
 
 
 

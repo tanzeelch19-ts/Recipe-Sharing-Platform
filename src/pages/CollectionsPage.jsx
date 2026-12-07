@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+﻿import { useConfirm } from "../components/ConfirmDialog.jsx";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FolderOpen, Globe, Lock, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -9,6 +10,7 @@ import { Badge, Button, ButtonLink, Card, Field, inputClass } from "../component
 function CollectionCard({ collection, isOwner, recipes }) {
   const { toggleVisibility, toggleRecipe, deleteCollection } = useCollections();
   const [pick, setPick] = useState("");
+  const confirm = useConfirm();
 
   const byId = new Map(recipes.map((r) => [r.id, r]));
   const items = collection.recipeIds.map((id) => byId.get(id)).filter(Boolean);
@@ -20,8 +22,8 @@ function CollectionCard({ collection, isOwner, recipes }) {
     setPick("");
   }
 
-  function confirmDelete() {
-    if (window.confirm(`"${collection.name}" will be permanently deleted. Continue?`)) deleteCollection(collection.id);
+  async function confirmDelete() {
+    if (await confirm(`"${collection.name}" will be permanently deleted. Continue?`)) deleteCollection(collection.id);
   }
 
   return (
@@ -196,4 +198,5 @@ export default function CollectionsPage() {
     </div>
   );
 }
+
 

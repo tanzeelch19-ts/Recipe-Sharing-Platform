@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useConfirm } from "../components/ConfirmDialog.jsx";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Ban,
@@ -85,6 +86,7 @@ function RankList({ title, icon: Icon, rows, empty, tone }) {
 }
 
 export default function AdminPage() {
+  const confirm = useConfirm();
   const { user } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState("overview");
@@ -146,7 +148,7 @@ export default function AdminPage() {
   );
 
   async function removeUser(target) {
-    if (!window.confirm(`Delete ${target.name} and all of their recipes? This cannot be undone.`)) return;
+    if (!await confirm(`Delete ${target.name} and all of their recipes? This cannot be undone.`)) return;
     try {
       await api.del(`/admin/users/${target.id}`);
       setUsers((prev) => prev.filter((u) => u.id !== target.id));
@@ -171,7 +173,7 @@ export default function AdminPage() {
   }
 
   async function removeRecipe(recipe) {
-    if (!window.confirm(`Delete "${recipe.title}"? This cannot be undone.`)) return;
+    if (!await confirm(`Delete "${recipe.title}"? This cannot be undone.`)) return;
     try {
       await api.del(`/recipes/${recipe.id}`);
       toast("Recipe deleted");
@@ -182,7 +184,7 @@ export default function AdminPage() {
   }
 
   async function removeReview(rv) {
-    if (!window.confirm("Remove this review?")) return;
+    if (!await confirm("Remove this review?")) return;
     try {
       await api.del(`/recipes/${rv.recipeId}/reviews/${rv.id}`);
       toast("Review removed");
@@ -515,4 +517,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
