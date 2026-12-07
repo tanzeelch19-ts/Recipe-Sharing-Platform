@@ -81,6 +81,10 @@ router.get("/", async (req, res) => {
     conditions.push({ savedBy: req.user._id });
   }
   if (tab === "forks") conditions.push({ parent: { $ne: null } });
+  if (tab === "mine") {
+    if (!req.user) return res.status(401).json({ message: "Log in to see your recipes." });
+    conditions.push({ owner: req.user._id });
+  }
 
   const match = { $and: conditions };
   if (q) match.$text = { $search: q };
@@ -239,3 +243,4 @@ router.delete("/:id/reviews/:reviewId", requireAuth, async (req, res) => {
 });
 
 export default router;
+

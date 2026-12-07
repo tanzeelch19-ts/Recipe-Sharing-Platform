@@ -6,6 +6,7 @@ import { attachUser } from "./middleware/auth.js";
 import authRoutes from "./routes/auth.js";
 import recipeRoutes from "./routes/recipes.js";
 import adminRoutes from "./routes/admin.js";
+import collectionRoutes from "./routes/collections.js";
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.get("/api/health", (_req, res) => res.json({ ok: true, time: new Date().toIS
 app.use("/api/auth", authRoutes);
 app.use("/api/recipes", recipeRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/collections", collectionRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` });
@@ -39,3 +41,4 @@ app.use((err, _req, res, _next) => {
 });
 
 export default app;
+

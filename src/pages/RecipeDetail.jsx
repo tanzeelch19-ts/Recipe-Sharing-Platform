@@ -24,7 +24,7 @@ export default function RecipeDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {
-    recipes,
+    recipes, fetchRecipe,
     getRecipe,
     toggleSaved,
     isSaved,
@@ -33,9 +33,32 @@ export default function RecipeDetail() {
     deleteRecipe,
     canEdit,
   } = useRecipes();
-  const recipe = getRecipe(id);
+  const [recipe, setRecipe] = useState(() => getRecipe(id));
+  const [loadState, setLoadState] = useState(recipe ? "ready" : "loading");
+  useEffect(() => {
+    let alive = true;
+    setLoadState(getRecipe(id) ? "ready" : "loading");
+    fetchRecipe(id).then((r) => {
+      if (!alive) return;
+      if (r) {
+        setRecipe(r);
+        setLoadState("ready");
+      } else {
+        setRecipe(null);
+        setLoadState("missing");
+      }
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, user?.id]);
+  if (loadState === "loading" && !recipe) {
+    return (
+      <Card className="py-16 text-center text-stone-500 dark:text-stone-400">Loading recipe...</Card>
+    );
+  }
   const confirm = useConfirm();
-  const { fetchRecipe } = useRecipes();
   useEffect(() => {
     if (!recipe) fetchRecipe(id);
   }, [id, Boolean(recipe)]);
@@ -87,7 +110,7 @@ export default function RecipeDetail() {
   async function handleDelete() {
     if (await confirm(`"${recipe.title}" will be permanently deleted. Continue?`)) {
       deleteRecipe(recipe.id);
-      navigate("/");
+      if (ok) navigate("/");
     }
   }
 
@@ -299,6 +322,10 @@ export default function RecipeDetail() {
     </article>
   );
 }
+
+
+
+
 
 
 

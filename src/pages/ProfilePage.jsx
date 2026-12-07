@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BookMarked,
@@ -48,7 +48,7 @@ function RecipeRow({ recipe, action }) {
 
 export default function ProfilePage() {
   const { user, updateProfile, changePassword, logout } = useAuth();
-  const { allRecipes, toggleSaved } = useRecipes();
+  const { allRecipes, toggleSaved, fetchMine } = useRecipes();
   const { mine: myCollections } = useCollections();
   const toast = useToast();
 
@@ -60,7 +60,10 @@ export default function ProfilePage() {
   const [nextPw, setNextPw] = useState("");
   const [pwError, setPwError] = useState("");
 
-  const mine = useMemo(() => allRecipes.filter((r) => r.ownerId === user.id), [allRecipes, user.id]);
+    const [mine, setMine] = useState([]);
+  useEffect(() => {
+    fetchMine().then(setMine).catch(() => setMine([]));
+  }, [fetchMine, allRecipes]);
   const saved = useMemo(() => allRecipes.filter((r) => r.savedBy.includes(user.id)), [allRecipes, user.id]);
   const reviews = useMemo(
     () =>
@@ -318,6 +321,10 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+
+
+
 
 
 
