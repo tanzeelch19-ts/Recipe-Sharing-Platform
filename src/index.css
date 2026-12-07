@@ -1,12 +1,17 @@
 ﻿@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
-/* dark: class sirf tab lagta hai jab <html> par "dark" class ho (toggle se) */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.15);
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 @layer base {
@@ -22,6 +27,7 @@
   }
 }
 
+/* Print: sirf recipe content, bina navbar, buttons aur background ke */
 @media print {
   @page {
     margin: 14mm;
@@ -32,9 +38,6 @@
   a[href]::after {
     content: none !important;
   }
-}
-
-@media print {
   h1, h2, h3 {
     color: #000 !important;
   }
@@ -43,7 +46,10 @@
   }
 }
 
-/* ===== Advanced polish ===== */
+.animate-page {
+  animation: page-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
 @keyframes page-in {
   from {
     opacity: 0;
@@ -53,10 +59,6 @@
     opacity: 1;
     transform: none;
   }
-}
-
-.animate-page {
-  animation: page-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 ::selection {
@@ -82,7 +84,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-page {
+  .animate-page,
+  .animate-page * {
     animation: none;
   }
   html {
@@ -90,75 +93,16 @@
   }
 }
 
-/* ===== Advanced polish ===== */
-@keyframes page-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+@media (max-width: 360px) {
+  body {
+    font-size: 14px;
   }
 }
 
-.animate-page {
-  animation: page-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-::selection {
-  background: #0d9488;
-  color: #ffffff;
-}
-
-*::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-*::-webkit-scrollbar-thumb {
-  background: #d6d3d1;
-  border-radius: 999px;
-  border: 3px solid transparent;
-  background-clip: content-box;
-}
-
-.dark *::-webkit-scrollbar-thumb {
-  background: #44403c;
-  background-clip: content-box;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-page {
-    animation: none;
-  }
-  html {
-    scroll-behavior: auto;
-  }
-}
-
-/* ===== Responsive base ===== */
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
-img {
-  max-width: 100%;
-  height: auto;
-}
-
-/* Mobile par inputs 16px ke hon, taake iPhone/Android zoom na karein */
 @media (max-width: 639px) {
   input,
   select,
   textarea {
     font-size: 16px;
-  }
-}
-
-/* Bahut chhote screens (320px) par body text thoda chhota */
-@media (max-width: 360px) {
-  body {
-    font-size: 14px;
   }
 }

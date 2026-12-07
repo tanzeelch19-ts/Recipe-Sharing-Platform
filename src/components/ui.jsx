@@ -1,4 +1,5 @@
-﻿import { Link } from "react-router-dom";
+﻿import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 export const buttonBase =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-all duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-stone-900 disabled:pointer-events-none disabled:opacity-50";
@@ -90,7 +91,7 @@ const STAT_TONES = {
 
 export function StatCard({ label, value, hint, icon: Icon, tone = "teal" }) {
   return (
-    <div className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-card dark:border-stone-800 dark:bg-stone-900">
+    <div className="group rounded-2xl border border-stone-200/80 bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-xl dark:border-stone-800 dark:bg-stone-900">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">{label}</p>
@@ -122,12 +123,30 @@ export function EmptyState({ icon: Icon, title, description, action }) {
   );
 }
 
+// Loading ke time par placeholder (shimmer effect ke saath)
 export function Skeleton({ className = "" }) {
-  return <div className={`animate-pulse rounded-xl bg-stone-200/80 dark:bg-stone-800 ${className}`} />;
+  return (
+    <div
+      className={`relative overflow-hidden rounded-xl bg-stone-200/80 dark:bg-stone-800 before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.6s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/60 before:to-transparent dark:before:via-white/5 ${className}`}
+    />
+  );
+}
+
+export function RecipeCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white dark:border-stone-800 dark:bg-stone-900">
+      <Skeleton className="aspect-[4/3] w-full rounded-none" />
+      <div className="space-y-3 p-5">
+        <Skeleton className="h-5 w-3/4" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    </div>
+  );
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/15 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100";
+  "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 hover:border-stone-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/15 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:hover:border-stone-600";
 
 export function Field({ label, hint, children }) {
   return (
@@ -139,3 +158,9 @@ export function Field({ label, hint, children }) {
   );
 }
 
+// Ek component jo loading state dikhata hai: data aane tak skeleton
+export function Loaded({ loading, skeleton, children }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return loading || !mounted ? skeleton : children;
+}
