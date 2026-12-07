@@ -3,53 +3,91 @@ import { AlertTriangle, Check, X } from "lucide-react";
 
 const ConfirmContext = createContext(null);
 
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function ConfirmProvider({ children }) {
   const [state, setState] = useState(null);
+  const resolver = useRef(null);
+  const returnTo = useRef(null);
+  const panel = useRef(null);
   const confirmBtn = useRef(null);
 
-  // confirm("Delete ...") -> Promise<boolean>. Delete/remove wale messages red popup dikhate hain.
-  const confirm = useCallback((message, opts = {}) => {
-    return new Promise((resolve) => {
-      const danger = opts.tone ? opts.tone === "danger" : /delete|remove/i.test(message);
-      setState({
-        message,
-        danger,
-        title: opts.title ?? (danger ? "Are you sure?" : "Please confirm"),
-        confirmText: opts.confirmText ?? (danger ? "Delete" : "Confirm"),
-        cancelText: opts.cancelText ?? "Cancel",
-        resolve,
-      });
-    });
-  }, []);
+  const confirm = useCallback(
+    (message, opts = {}) =>
+      new Promise((resolve) => {
+        if (resolver.current) resolver.current(false);
+        returnTo.current = document.activeElement;
+        resolver.current = resolve;
+        const danger = opts.tone ? opts.tone === "danger" : /delete|remove/i.test(message);
+        setState({
+          message,
+          danger,
+          title: opts.title ?? (danger ? "Are you sure?" : "Please confirm"),
+          confirmText: opts.confirmText ?? (danger ? "Delete" : "Confirm"),
+          cancelText: opts.cancelText ?? "Cancel",
+        });
+      }),
+    []
+  );
 
-  function close(result) {
-    if (state) state.resolve(result);
+  const close = useCallback((result) => {
+    if (resolver.current) resolver.current(result);
+    resolver.current = null;
     setState(null);
-  }
+    if (returnTo.current && typeof returnTo.current.focus === "function") returnTo.current.focus();
+  }, []);
 
   useEffect(() => {
     if (!state) return undefined;
     confirmBtn.current?.focus();
-    const onKey = (e) => {
-      if (e.key === "Escape") close(false);
-    };
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    function onKey(e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close(false);
+        return;
+      }
+      if (e.key !== "Tab" || !panel.current) return;
+      const nodes = [...panel.current.querySelectorAll(FOCUSABLE)];
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.body.style.overflow = prevOverflow;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+  }, [state, close]);
 
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
       {state && (
-        <div role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="fixed inset-0 z-[60] grid place-items-center p-4">
-          <div aria-hidden="true" onMouseDown={() => close(false)} className="absolute inset-0 bg-stone-950/60 backdrop-blur-sm" />
-          <div className="animate-page relative w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl dark:border-stone-800 dark:bg-stone-900">
+        <div className="fixed inset-0 z-[60] grid place-items-center p-4">
+          <div
+            aria-hidden="true"
+            onMouseDown={() => close(false)}
+            className="absolute inset-0 bg-stone-950/60 backdrop-blur-sm"
+          />
+          <div
+            ref={panel}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
+            className="animate-page relative w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl dark:border-stone-800 dark:bg-stone-900"
+          >
             <div className="flex items-start gap-4">
               <span
                 className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${
@@ -61,7 +99,9 @@ export function ConfirmProvider({ children }) {
                 <AlertTriangle className="h-6 w-6" />
               </span>
               <div className="min-w-0">
-                <h2 id="confirm-title" className="text-lg font-bold">{state.title}</h2>
+                <h2 id="confirm-title" className="text-lg font-bold">
+                  {state.title}
+                </h2>
                 <p className="mt-1 text-sm leading-relaxed text-stone-500 dark:text-stone-400">{state.message}</p>
               </div>
             </div>

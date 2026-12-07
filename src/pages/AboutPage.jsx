@@ -82,10 +82,7 @@ export default function AboutPage() {
             <Database className="h-5 w-5 text-teal-700 dark:text-teal-300" />
             How your data is stored
           </h2>
-          <p className="text-sm leading-relaxed text-stone-500 dark:text-stone-400">
-            Recipes, plans, reviews and accounts are saved in this browser (localStorage). Nothing is sent to a server,
-            so data does not sync between devices. A multi-user version would need a backend such as Express with MongoDB.
-          </p>
+          <p className="text-sm leading-relaxed text-stone-500 dark:text-stone-400">Accounts, recipes, reviews, collections and meal plans are stored on the server in MongoDB Atlas, and are protected by login. Only published recipes and public collections are visible to other people. The browser keeps only the login session and a few preferences (theme, pantry).</p>
           <div className="flex flex-wrap gap-2 pt-1">
             
             <Link to="/login" className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300">
@@ -112,4 +109,5 @@ export default function AboutPage() {
     </div>
   );
 }
+
 

@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, qs } from "../lib/api.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useToast } from "./ToastContext.jsx";
@@ -10,96 +10,134 @@ export const DIETARY = ["Vegetarian", "Vegan", "Gluten-free", "High-protein", "L
 
 const RecipeContext = createContext(null);
 const PAGE = 24;
+const MAX_CATALOGUE_PAGES = 20;
 
 const withImage = (r) => ({ ...r, image: r.image ?? null });
+
+function mergeIntoMap(prev, list) {
+  const next = { ...prev };
+  for (const r of list) next[r.id] = r;
+  return next;
+}
 
 export function RecipeProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
   const toast = useToast();
+  const uid = user?.id ?? null;
+  const isAdmin = user?.role === "admin";
 
-  // Public (published) recipes ki list: pagination ke saath
+  // Poori catalogue: published + login user ke apne drafts
+  const [catalogue, setCatalogue] = useState([]);
+  // Home list: pagination ke saath (search aur filters server par)
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
-
-  // Detail cache. Ye user change par poori tarah khali hota hai (private drafts leak na hon)
+  // Detail cache
   const [byId, setById] = useState({});
-  const [ingredientNames, setIngredientNames] = useState([]);
 
-  // Request tokens: purani (stale) requests state ko dobara na bharein
-  const epoch = useRef(0);
+  // userEpoch: user badalne par purane private requests state tak nahi pahunchte
+  // listEpoch: list mein sirf latest request ka result use hota hai
+  const userEpoch = useRef(0);
+  const listEpoch = useRef(0);
   const listQuery = useRef({});
 
-  // User badalne par sab private cache clear
+  // User badalne par sab private data khali
   useEffect(() => {
-    epoch.current += 1;
+    userEpoch.current += 1;
+    listEpoch.current += 1;
     setById({});
     setItems([]);
+    setCatalogue([]);
     setTotal(0);
     setPage(0);
-  }, [user?.id]);
+    setListError("");
+  }, [uid]);
+
+  // Sab pages laata hai (published, aur login ho to apne drafts server se filter hokar)
+  const fetchAll = useCallback(async (params) => {
+    const out = [];
+    let p = 1;
+    let pages = 1;
+    do {
+      const d = await api.get(`/recipes${qs({ ...params, page: p, limit: 50 })}`);
+      out.push(...d.items);
+      pages = d.pages;
+      p += 1;
+    } while (p <= pages && p <= MAX_CATALOGUE_PAGES);
+    return out.map(withImage);
+  }, []);
+
+  const loadCatalogue = useCallback(async () => {
+    const token = userEpoch.current;
+    try {
+      const published = await fetchAll({ sort: "newest" });
+      const mine = uid
+        ? (await api.get(`/recipes${qs({ tab: "mine", limit: 50 })}`)).items.map(withImage)
+        : [];
+      if (token !== userEpoch.current) return;
+      const map = new Map();
+      [...published, ...mine].forEach((r) => map.set(r.id, r));
+      const list = [...map.values()];
+      setCatalogue(list);
+      setById((prev) => mergeIntoMap(prev, list));
+    } catch {
+      // Catalogue fail ho to planner/search ka data kam hoga. Home list ka error alag dikhta hai.
+    }
+  }, [fetchAll, uid]);
+
+  useEffect(() => {
+    if (!authLoading) loadCatalogue();
+  }, [authLoading, loadCatalogue]);
 
   const fetchPage = useCallback(async (nextPage, params = {}) => {
-    const token = ++epoch.current;
+    const token = ++listEpoch.current;
+    const uTok = userEpoch.current;
+    listQuery.current = params;
     setListLoading(true);
     setListError("");
-    listQuery.current = params;
     try {
       const d = await api.get(`/recipes${qs({ ...params, page: nextPage + 1, limit: PAGE })}`);
-      if (token !== epoch.current) return;
+      if (token !== listEpoch.current || uTok !== userEpoch.current) return;
       const list = d.items.map(withImage);
       setItems((prev) => (nextPage === 0 ? list : [...prev, ...list]));
       setTotal(d.total);
       setPage(nextPage);
-      setById((prev) => {
-        const next = { ...prev };
-        for (const r of list) next[r.id] = r;
-        return next;
-      });
-      setIngredientNames((prev) => {
-        const names = new Set(prev);
-        list.forEach((r) => r.ingredients.forEach((i) => names.add(i.name)));
-        return [...names].sort();
-      });
+      setById((prev) => mergeIntoMap(prev, list));
     } catch (err) {
-      if (token === epoch.current) setListError(err.message || "Could not load recipes. Check your connection.");
+      if (token === listEpoch.current) {
+        setListError(err.message || "Could not load recipes. Check your connection.");
+      }
     } finally {
-      if (token === epoch.current) setListLoading(false);
+      if (token === listEpoch.current) setListLoading(false);
     }
   }, []);
 
-  // Home page: pehla page
   const refresh = useCallback((params = {}) => fetchPage(0, params), [fetchPage]);
 
-  // Agle page ka "Load more"
   const loadMore = useCallback(() => {
     if (listLoading) return;
     fetchPage(page + 1, listQuery.current);
-  }, [fetchPage, page, listLoading]);
+  }, [fetchPage, listLoading, page]);
 
-  useEffect(() => {
-    if (!authLoading) refresh({ sort: "newest" });
-  }, [refresh, authLoading, user?.id]);
-
-  // Owner ki list (drafts sahit): "My recipes" ke liye alag query
+  // Owner ki list, drafts sahit
   const fetchMine = useCallback(async () => {
-    if (!user) return [];
-    const d = await api.get(`/recipes${qs({ tab: "mine", limit: 100, sort: "newest" })}`);
+    if (!uid) return [];
+    const token = userEpoch.current;
+    const d = await api.get(`/recipes${qs({ tab: "mine", limit: 50 })}`);
+    if (token !== userEpoch.current) return [];
     const list = d.items.map(withImage);
-    setById((prev) => {
-      const next = { ...prev };
-      for (const r of list) next[r.id] = r;
-      return next;
-    });
+    setById((prev) => mergeIntoMap(prev, list));
     return list;
-  }, [user]);
+  }, [uid]);
 
-  // Detail page: ek recipe server se (drafts sirf owner ko, server par enforced)
+  // Detail page: server se, draft sirf owner ko (server enforce karta hai)
   const fetchRecipe = useCallback(async (id) => {
+    const token = userEpoch.current;
     try {
       const d = await api.get(`/recipes/${id}`);
+      if (token !== userEpoch.current) return null;
       const r = withImage(d.recipe);
       setById((prev) => ({ ...prev, [r.id]: r }));
       return r;
@@ -108,17 +146,20 @@ export function RecipeProvider({ children }) {
     }
   }, []);
 
-  // Sirf cache se nahi: cache mein na ho to null return (detail page fetchRecipe call karega)
-  const getRecipe = useCallback((id) => byId[id] ?? null, [byId]);
+  const getRecipe = useCallback(
+    (id) => byId[id] ?? catalogue.find((r) => r.id === id) ?? null,
+    [byId, catalogue]
+  );
 
   function upsertLocal(r) {
     const fixed = withImage(r);
     setById((prev) => ({ ...prev, [fixed.id]: fixed }));
-    setItems((prev) => {
-      const exists = prev.some((x) => x.id === fixed.id);
-      if (exists) return prev.map((x) => (x.id === fixed.id ? fixed : x));
-      return fixed.status === "published" ? [fixed, ...prev] : prev;
-    });
+    const replaceOrAdd = (prev, addIf) => {
+      if (prev.some((x) => x.id === fixed.id)) return prev.map((x) => (x.id === fixed.id ? fixed : x));
+      return addIf ? [fixed, ...prev] : prev;
+    };
+    setCatalogue((prev) => replaceOrAdd(prev, true));
+    setItems((prev) => replaceOrAdd(prev, fixed.status === "published" || fixed.ownerId === uid));
     return fixed;
   }
 
@@ -128,12 +169,18 @@ export function RecipeProvider({ children }) {
       delete next[id];
       return next;
     });
+    setCatalogue((prev) => prev.filter((r) => r.id !== id));
     setItems((prev) => prev.filter((r) => r.id !== id));
   }
 
-  const isSaved = (r) => Boolean(user && r?.savedBy?.includes(user.id));
-  const canEdit = (r) => Boolean(user && r && (r.ownerId === user.id || user.role === "admin"));
+  const isSaved = (r) => Boolean(uid && r?.savedBy?.includes(uid));
+  const canEdit = (r) => Boolean(uid && r && (r.ownerId === uid || isAdmin));
   const ratingOf = (r) => r?.rating ?? { avg: 0, count: 0 };
+
+  const allIngredientNames = useMemo(
+    () => [...new Set(catalogue.flatMap((r) => r.ingredients.map((i) => i.name)))].sort(),
+    [catalogue]
+  );
 
   async function addRecipe(data) {
     try {
@@ -156,7 +203,7 @@ export function RecipeProvider({ children }) {
     }
   }
 
-  // Delete: pehle server par, phir UI se hatayein. Fail hone par UI nahi badlega.
+  // Pehle server par delete, phir UI. Fail ho to UI nahi badlega.
   async function deleteRecipe(id) {
     try {
       await api.del(`/recipes/${id}`);
@@ -170,7 +217,7 @@ export function RecipeProvider({ children }) {
   }
 
   async function toggleSaved(id) {
-    if (!user) {
+    if (!uid) {
       toast("Log in to save recipes", "error");
       return;
     }
@@ -183,7 +230,7 @@ export function RecipeProvider({ children }) {
   }
 
   async function cloneRecipe(id, asFork) {
-    if (!user) {
+    if (!uid) {
       toast("Log in first", "error");
       return null;
     }
@@ -200,7 +247,7 @@ export function RecipeProvider({ children }) {
   }
 
   async function addReview(recipeId, rating, text) {
-    if (!user) {
+    if (!uid) {
       toast("Log in to leave a review", "error");
       return;
     }
@@ -223,15 +270,12 @@ export function RecipeProvider({ children }) {
     }
   }
 
-  // allRecipes: pehle load hui published list (search, planner ke liye)
-  const allRecipes = items;
-  const recipes = useMemo(() => items, [items]);
-
   return (
     <RecipeContext.Provider
       value={{
-        recipes,
-        allRecipes,
+        recipes: catalogue,
+        allRecipes: catalogue,
+        items,
         total,
         page,
         hasMore: items.length < total,
@@ -239,7 +283,7 @@ export function RecipeProvider({ children }) {
         listError,
         loadMore,
         refresh,
-        allIngredientNames: ingredientNames,
+        allIngredientNames,
         getRecipe,
         fetchRecipe,
         fetchMine,

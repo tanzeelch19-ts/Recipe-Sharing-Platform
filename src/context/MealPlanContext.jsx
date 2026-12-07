@@ -1,19 +1,23 @@
 ﻿import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useAuth } from "./AuthContext.jsx";
 import { useRecipes } from "./RecipeContext.jsx";
 import { seedRecipes } from "../data/seedRecipes.js";
 import { moreRecipes } from "../data/moreRecipes.js";
 import { extraRecipes } from "../data/extraRecipes.js";
 
-const PLAN_KEY = "recipe-app-meal-plan-v1";
-const RULES_KEY = "recipehub-meal-rules-v2";
-const OLD_RULES_KEY = "recipehub-meal-rules";
+// Har account ka apna plan aur rules. Logged-out log ka alag "guest" scope hai.
+const PLAN_KEY = "recipehub-plan-v2";
+const RULES_KEY = "recipehub-rules-v3";
+const LEGACY_PLAN_KEY = "recipe-app-meal-plan-v1";
+const LEGACY_RULES_KEY = "recipehub-meal-rules";
 
-// Purani sample ids (seed-*) ka title. Server par recipe ki id alag hai, is liye title se match hota hai.
+const planKey = (scope) => `${PLAN_KEY}:${scope}`;
+const rulesKey = (scope) => `${RULES_KEY}:${scope}`;
+
 const SEED_TITLE = Object.fromEntries(
   [...seedRecipes, ...moreRecipes, ...extraRecipes].map((r) => [r.id, r.title])
 );
 
-// Default plan: har din ke teeno meals bhare hue hon
 const DEFAULT_RULES = [
   { id: "def-b1", weekdays: [1, 3, 5], meal: "breakfast", recipeId: "seed-omelette" },
   { id: "def-b2", weekdays: [2, 4, 6], meal: "breakfast", recipeId: "seed-pancakes" },
@@ -36,20 +40,21 @@ function readJSON(key) {
   }
 }
 
-function loadRules() {
-  const current = readJSON(RULES_KEY);
-  if (current) return current;
-  const legacy = readJSON(OLD_RULES_KEY) ?? [];
-  return [...DEFAULT_RULES, ...legacy];
-}
-
-// "YYYY-MM-DD" se din nikalta hai: 0 = Sunday, 6 = Saturday
 export function weekdayOf(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d).getDay();
 }
 
-// Stored id ko server ki recipe id mein badalta hai (purani sample id ho to title se)
+// Scope ka data. Guest ko purana (legacy) data mil sakta hai, account ko nahi.
+function loadFor(scope) {
+  const isGuest = scope === "guest";
+  const plan = readJSON(planKey(scope)) ?? (isGuest ? readJSON(LEGACY_PLAN_KEY) ?? [] : []);
+  const stored = readJSON(rulesKey(scope));
+  const legacy = isGuest ? readJSON(LEGACY_RULES_KEY) ?? [] : [];
+  const rules = stored ?? [...DEFAULT_RULES, ...legacy];
+  return { plan, rules };
+}
+
 function toServerId(storedId, recipes) {
   if (!storedId) return null;
   if (recipes.some((r) => r.id === storedId)) return storedId;
@@ -59,19 +64,34 @@ function toServerId(storedId, recipes) {
 }
 
 export function MealPlanProvider({ children }) {
+  const { user } = useAuth();
   const { recipes } = useRecipes();
-  const [plan, setPlan] = useState(() => readJSON(PLAN_KEY) ?? []);
-  const [rules, setRules] = useState(loadRules);
+  const scope = user?.id ?? "guest";
+
+  const [store, setStore] = useState(() => ({ scope, ...loadFor(scope) }));
+
+  // Account badle to usi account ka data load ho
+  let active = store;
+  if (store.scope !== scope) {
+    active = { scope, ...loadFor(scope) };
+    setStore(active);
+  }
+  const { plan, rules } = active;
+
+  // store.scope hamesha usi data ka scope hota hai, is liye galat key par save nahi hota
+  useEffect(() => {
+    localStorage.setItem(planKey(store.scope), JSON.stringify(store.plan));
+  }, [store.scope, store.plan]);
 
   useEffect(() => {
-    localStorage.setItem(PLAN_KEY, JSON.stringify(plan));
-  }, [plan]);
+    localStorage.setItem(rulesKey(store.scope), JSON.stringify(store.rules));
+  }, [store.scope, store.rules]);
 
-  useEffect(() => {
-    localStorage.setItem(RULES_KEY, JSON.stringify(rules));
-  }, [rules]);
+  const setPlan = (fn) =>
+    setStore((s) => ({ ...s, plan: typeof fn === "function" ? fn(s.plan) : fn }));
+  const setRules = (fn) =>
+    setStore((s) => ({ ...s, rules: typeof fn === "function" ? fn(s.rules) : fn }));
 
-  // Slot ka asal recipe: pehle manual entry, phir rule (aakhri rule sab se upar)
   function resolve(date, meal) {
     const manual = plan.find((e) => e.date === date && e.meal === meal);
     const manualId = toServerId(manual?.recipeId, recipes);
@@ -86,16 +106,16 @@ export function MealPlanProvider({ children }) {
     return { recipeId: "", source: "none" };
   }
 
+  function resetSlot(date, meal) {
+    setPlan((prev) => prev.filter((e) => !(e.date === date && e.meal === meal)));
+  }
+
   function setSlot(date, meal, recipeId) {
     if (!recipeId) {
       resetSlot(date, meal);
       return;
     }
     setPlan((prev) => [...prev.filter((e) => !(e.date === date && e.meal === meal)), { date, meal, recipeId }]);
-  }
-
-  function resetSlot(date, meal) {
-    setPlan((prev) => prev.filter((e) => !(e.date === date && e.meal === meal)));
   }
 
   function addRule({ weekdays, meal, recipeId }) {
@@ -109,7 +129,6 @@ export function MealPlanProvider({ children }) {
     setRules((prev) => prev.filter((r) => r.id !== id));
   }
 
-  // Sirf manual entries copy hoti hain. Rules har hafte khud chalte hain.
   function copyWeek(sourceDates, targetDates) {
     setPlan((prev) => {
       const map = new Map(sourceDates.map((d, i) => [d, targetDates[i]]));
@@ -124,7 +143,7 @@ export function MealPlanProvider({ children }) {
   const value = useMemo(
     () => ({ plan, rules, resolve, setSlot, resetSlot, addRule, removeRule, copyWeek }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [plan, rules, recipes]
+    [plan, rules, recipes, scope]
   );
 
   return <MealPlanContext.Provider value={value}>{children}</MealPlanContext.Provider>;

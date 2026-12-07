@@ -12,7 +12,7 @@ const isOwner = (recipe, user) => Boolean(user) && String(recipe.owner) === Stri
 const canEdit = (recipe, user) => isAdmin(user) || isOwner(recipe, user);
 
 // Guest: sirf published. Login user: published + apni drafts. Admin: sab.
-function visibleFilter(user) {
+export function visibleFilter(user) {
   if (isAdmin(user)) return {};
   if (!user) return { status: "published" };
   return { $or: [{ status: "published" }, { owner: user._id }] };
@@ -243,4 +243,5 @@ router.delete("/:id/reviews/:reviewId", requireAuth, async (req, res) => {
 });
 
 export default router;
+
 

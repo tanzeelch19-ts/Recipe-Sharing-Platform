@@ -38,7 +38,7 @@ function Stat({ label, value }) {
 
 export default function RecipeList() {
   const { user } = useAuth();
-  const { recipes, total, hasMore, listLoading, listError, loadMore, refresh, toggleSaved, isSaved } = useRecipes();
+  const { items: recipes, total, hasMore, listLoading, listError, loadMore, refresh, toggleSaved, isSaved } = useRecipes();
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -226,3 +226,4 @@ export default function RecipeList() {
     </div>
   );
 }
+
