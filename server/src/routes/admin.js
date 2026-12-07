@@ -55,4 +55,20 @@ router.patch("/users/:id/block", async (req, res) => {
   res.json({ user: publicUser(target) });
 });
 
+
+// Admin user ko delete karta hai, aur uski recipes, reviews aur saved data bhi hata deta hai
+router.delete("/users/:id", async (req, res) => {
+  if (String(req.user._id) === req.params.id) {
+    return res.status(400).json({ message: "You cannot delete yourself." });
+  }
+  const target = await User.findById(req.params.id);
+  if (!target) return res.status(404).json({ message: "User not found." });
+  if (target.role === "admin") return res.status(400).json({ message: "Admins cannot be deleted." });
+
+  await Recipe.deleteMany({ owner: target._id });
+  await Recipe.updateMany({}, { $pull: { savedBy: target._id, reviews: { user: target._id } } });
+  await target.deleteOne();
+  res.json({ ok: true });
+});
+
 export default router;

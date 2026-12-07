@@ -145,6 +145,18 @@ export default function AdminPage() {
     [recipes]
   );
 
+  async function removeUser(target) {
+    if (!window.confirm(`Delete ${target.name} and all of their recipes? This cannot be undone.`)) return;
+    try {
+      await api.del(`/admin/users/${target.id}`);
+      setUsers((prev) => prev.filter((u) => u.id !== target.id));
+      toast(`${target.name} has been deleted`, "error");
+      load();
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  }
+
   async function toggleBlock(target) {
     try {
       const d = await api.patch(`/admin/users/${target.id}/block`);
@@ -360,15 +372,21 @@ export default function AdminPage() {
                       </td>
                       <td className="px-4 py-3 text-stone-500 dark:text-stone-400">{fmtDate(u.joinedAt)}</td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          size="sm"
-                          variant={u.blocked ? "soft" : "danger"}
-                          disabled={locked}
-                          onClick={() => toggleBlock(u)}
-                        >
-                          <Ban className="h-4 w-4" />
-                          {u.blocked ? "Unblock" : "Block"}
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant={u.blocked ? "soft" : "secondary"}
+                            disabled={locked}
+                            onClick={() => toggleBlock(u)}
+                          >
+                            <Ban className="h-4 w-4" />
+                            {u.blocked ? "Unblock" : "Block"}
+                          </Button>
+                          <Button size="sm" variant="danger" disabled={locked} onClick={() => removeUser(u)}>
+                            <Trash2 className="h-4 w-4" />
+                            Delete
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -497,3 +515,4 @@ export default function AdminPage() {
     </div>
   );
 }
+
