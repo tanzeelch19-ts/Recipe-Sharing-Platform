@@ -25,7 +25,7 @@ function Chip({ children }) {
 export default function RecipeDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const confirm = useConfirm();
   const {
     recipes,
@@ -45,8 +45,10 @@ export default function RecipeDetail() {
   const [people, setPeople] = useState(2);
   const [checked, setChecked] = useState({});
 
-  // Recipe ya user badle to server se fresh data (drafts ki privacy ke liye)
+  // Recipe server se load karein. Refresh par auth load hone tak intezar karta hai,
+  // aur network/auth ke waqt ke liye 2 baar try karta hai, taake "not found" galat na dikhe.
   useEffect(() => {
+    if (authLoading) return undefined;
     let alive = true;
     const cached = getRecipe(id);
     if (cached) {
@@ -55,21 +57,28 @@ export default function RecipeDetail() {
     } else {
       setLoadState("loading");
     }
-    fetchRecipe(id).then((r) => {
+
+    (async () => {
+      let r = null;
+      for (let attempt = 0; attempt < 2 && !r && alive; attempt++) {
+        r = await fetchRecipe(id);
+        if (!r && attempt === 0) await new Promise((res) => setTimeout(res, 400));
+      }
       if (!alive) return;
       if (r) {
         setRecipe(r);
         setLoadState("ready");
-      } else {
+      } else if (!cached) {
         setRecipe(null);
         setLoadState("missing");
       }
-    });
+    })();
+
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, user?.id]);
+  }, [id, user?.id, authLoading]);
 
   // Naye recipe par servings aur checkboxes reset
   useEffect(() => {
@@ -343,3 +352,4 @@ export default function RecipeDetail() {
     </article>
   );
 }
+
