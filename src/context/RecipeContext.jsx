@@ -10,7 +10,6 @@ export const DIETARY = ["Vegetarian", "Vegan", "Gluten-free", "High-protein", "L
 
 const RecipeContext = createContext(null);
 const PAGE = 24;
-const MAX_CATALOGUE_PAGES = 20;
 
 const withImage = (r) => ({ ...r, image: r.image ?? null });
 
@@ -26,19 +25,14 @@ export function RecipeProvider({ children }) {
   const uid = user?.id ?? null;
   const isAdmin = user?.role === "admin";
 
-  // Poori catalogue: published + login user ke apne drafts
   const [catalogue, setCatalogue] = useState([]);
-  // Home list: pagination ke saath (search aur filters server par)
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
-  // Detail cache
   const [byId, setById] = useState({});
 
-  // userEpoch: user badalne par purane private requests state tak nahi pahunchte
-  // listEpoch: list mein sirf latest request ka result use hota hai
   const userEpoch = useRef(0);
   const listEpoch = useRef(0);
   const listQuery = useRef({});
@@ -55,42 +49,31 @@ export function RecipeProvider({ children }) {
     setListError("");
   }, [uid]);
 
-  // Sab pages laata hai (published, aur login ho to apne drafts server se filter hokar)
-  const fetchAll = useCallback(async (params) => {
-    const out = [];
-    let p = 1;
-    let pages = 1;
-    do {
-      const d = await api.get(`/recipes${qs({ ...params, page: p, limit: 50 })}`);
-      out.push(...d.items);
-      pages = d.pages;
-      p += 1;
-    } while (p <= pages && p <= MAX_CATALOGUE_PAGES);
-    return out.map(withImage);
-  }, []);
-
+  // Catalogue: ek hi call mein sab published (100 tak), login ho to apne drafts bhi.
+  // Ye dono calls parallel hoti hain, aur sequential pages nahi mangte.
   const loadCatalogue = useCallback(async () => {
     const token = userEpoch.current;
     try {
-      const published = await fetchAll({ sort: "newest" });
-      const mine = uid
-        ? (await api.get(`/recipes${qs({ tab: "mine", limit: 50 })}`)).items.map(withImage)
-        : [];
+      const [pub, mine] = await Promise.all([
+        api.get(`/recipes${qs({ sort: "newest", limit: 100 })}`),
+        uid ? api.get(`/recipes${qs({ tab: "mine", limit: 100 })}`) : Promise.resolve({ items: [] }),
+      ]);
       if (token !== userEpoch.current) return;
       const map = new Map();
-      [...published, ...mine].forEach((r) => map.set(r.id, r));
+      [...pub.items, ...mine.items].map(withImage).forEach((r) => map.set(r.id, r));
       const list = [...map.values()];
       setCatalogue(list);
       setById((prev) => mergeIntoMap(prev, list));
     } catch {
-      // Catalogue fail ho to planner/search ka data kam hoga. Home list ka error alag dikhta hai.
+      // catalogue fail: home list alag se error dikhayegi
     }
-  }, [fetchAll, uid]);
+  }, [uid]);
 
   useEffect(() => {
     if (!authLoading) loadCatalogue();
   }, [authLoading, loadCatalogue]);
 
+  // Home list: pagination ke saath, latest request hi state mein jaati hai
   const fetchPage = useCallback(async (nextPage, params = {}) => {
     const token = ++listEpoch.current;
     const uTok = userEpoch.current;
@@ -121,18 +104,16 @@ export function RecipeProvider({ children }) {
     fetchPage(page + 1, listQuery.current);
   }, [fetchPage, listLoading, page]);
 
-  // Owner ki list, drafts sahit
   const fetchMine = useCallback(async () => {
     if (!uid) return [];
     const token = userEpoch.current;
-    const d = await api.get(`/recipes${qs({ tab: "mine", limit: 50 })}`);
+    const d = await api.get(`/recipes${qs({ tab: "mine", limit: 100 })}`);
     if (token !== userEpoch.current) return [];
     const list = d.items.map(withImage);
     setById((prev) => mergeIntoMap(prev, list));
     return list;
   }, [uid]);
 
-  // Detail page: server se, draft sirf owner ko (server enforce karta hai)
   const fetchRecipe = useCallback(async (id) => {
     const token = userEpoch.current;
     try {
@@ -203,7 +184,6 @@ export function RecipeProvider({ children }) {
     }
   }
 
-  // Pehle server par delete, phir UI. Fail ho to UI nahi badlega.
   async function deleteRecipe(id) {
     try {
       await api.del(`/recipes/${id}`);
