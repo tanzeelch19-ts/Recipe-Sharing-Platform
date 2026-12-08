@@ -7,6 +7,7 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ScrollProgress from "./components/ScrollProgress.jsx";
 import CommandPalette from "./components/CommandPalette.jsx";
 import BackToTop from "./components/BackToTop.jsx";
+import ScrollToTop from "./components/ScrollToTop.jsx";
 import SiteHeader, { NAV } from "./components/SiteHeader.jsx";
 import RecipeList from "./pages/RecipeList.jsx";
 import RecipeDetail from "./pages/RecipeDetail.jsx";
@@ -63,6 +64,7 @@ export default function App() {
       <CollectionProvider>
         <ScrollProgress />
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+        <ScrollToTop />
         <BackToTop />
 
         <div className="flex min-h-screen flex-col overflow-x-clip bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -165,6 +167,7 @@ export default function App() {
     </MealPlanProvider>
   );
 }
+
 
 
 
