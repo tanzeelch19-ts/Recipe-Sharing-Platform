@@ -6,3 +6,6 @@ dist
 public/images/recipes/*.tmp
 .vercel
 .env*
+
+public/images/recipes/_check.html
+public/images/recipes/_sources.txt
