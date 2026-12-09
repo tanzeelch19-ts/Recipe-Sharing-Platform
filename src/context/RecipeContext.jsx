@@ -49,18 +49,28 @@ export function RecipeProvider({ children }) {
     setListError("");
   }, [uid]);
 
-  // Catalogue: ek hi call mein sab published (100 tak), login ho to apne drafts bhi.
-  // Ye dono calls parallel hoti hain, aur sequential pages nahi mangte.
+  // Catalogue: published recipes ke SAB pages (parallel), aur login ho to apne drafts.
+  // Upper limit 500 taake server par bojh na pade. Planner, search aur suggestions isi par chalte hain.
   const loadCatalogue = useCallback(async () => {
     const token = userEpoch.current;
+    const MAX = 500;
+    const PER = 100;
     try {
-      const [pub, mine] = await Promise.all([
-        api.get(`/recipes${qs({ sort: "newest", limit: 100 })}`),
-        uid ? api.get(`/recipes${qs({ tab: "mine", limit: 100 })}`) : Promise.resolve({ items: [] }),
-      ]);
+      const first = await api.get(`/recipes${qs({ sort: "newest", limit: PER, page: 1 })}`);
+      const pages = Math.min(first.pages || 1, Math.ceil(MAX / PER));
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+          api.get(`/recipes${qs({ sort: "newest", limit: PER, page: i + 2 })}`)
+        )
+      );
+      const mine = uid
+        ? await api.get(`/recipes${qs({ tab: "mine", limit: PER })}`)
+        : { items: [] };
       if (token !== userEpoch.current) return;
+
       const map = new Map();
-      [...pub.items, ...mine.items].map(withImage).forEach((r) => map.set(r.id, r));
+      [first, ...rest].flatMap((d) => d.items).map(withImage).forEach((r) => map.set(r.id, r));
+      mine.items.map(withImage).forEach((r) => map.set(r.id, r));
       const list = [...map.values()];
       setCatalogue(list);
       setById((prev) => mergeIntoMap(prev, list));
@@ -290,3 +300,4 @@ export function useRecipes() {
   if (!ctx) throw new Error("useRecipes must be used inside RecipeProvider");
   return ctx;
 }
+
