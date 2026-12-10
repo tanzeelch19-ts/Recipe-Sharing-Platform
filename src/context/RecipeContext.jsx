@@ -63,14 +63,23 @@ export function RecipeProvider({ children }) {
           api.get(`/recipes${qs({ sort: "newest", limit: PER, page: i + 2 })}`)
         )
       );
-      const mine = uid
-        ? await api.get(`/recipes${qs({ tab: "mine", limit: PER })}`)
-        : { items: [] };
+      // Owner ki apni recipes (drafts sahit) bhi saare pages mein
+      let mineItems = [];
+      if (uid) {
+        const m1 = await api.get(`/recipes${qs({ tab: "mine", limit: PER, page: 1 })}`);
+        const mPages = Math.min(m1.pages || 1, Math.ceil(MAX / PER));
+        const mRest = await Promise.all(
+          Array.from({ length: Math.max(0, mPages - 1) }, (_, i) =>
+            api.get(`/recipes${qs({ tab: "mine", limit: PER, page: i + 2 })}`)
+          )
+        );
+        mineItems = [m1, ...mRest].flatMap((d) => d.items);
+      }
       if (token !== userEpoch.current) return;
 
       const map = new Map();
       [first, ...rest].flatMap((d) => d.items).map(withImage).forEach((r) => map.set(r.id, r));
-      mine.items.map(withImage).forEach((r) => map.set(r.id, r));
+      mineItems.map(withImage).forEach((r) => map.set(r.id, r));
       const list = [...map.values()];
       setCatalogue(list);
       setById((prev) => mergeIntoMap(prev, list));
@@ -300,5 +309,3 @@ export function useRecipes() {
   if (!ctx) throw new Error("useRecipes must be used inside RecipeProvider");
   return ctx;
 }
-
-
