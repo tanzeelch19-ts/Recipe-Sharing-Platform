@@ -54,7 +54,7 @@ export function RecipeProvider({ children }) {
   const loadCatalogue = useCallback(async () => {
     const token = userEpoch.current;
     const MAX = 500;
-    const PER = 100;
+    const PER = 50;
     try {
       const first = await api.get(`/recipes${qs({ sort: "newest", limit: PER, page: 1 })}`);
       const pages = Math.min(first.pages || 1, Math.ceil(MAX / PER));
@@ -300,4 +300,5 @@ export function useRecipes() {
   if (!ctx) throw new Error("useRecipes must be used inside RecipeProvider");
   return ctx;
 }
+
 

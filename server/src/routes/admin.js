@@ -1,5 +1,6 @@
 ﻿import { Router } from "express";
 import User from "../models/User.js";
+import Collection from "../models/Collection.js";
 import Recipe from "../models/Recipe.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import { publicUser } from "../utils/shape.js";
@@ -66,9 +67,11 @@ router.delete("/users/:id", async (req, res) => {
   if (target.role === "admin") return res.status(400).json({ message: "Admins cannot be deleted." });
 
   await Recipe.deleteMany({ owner: target._id });
+  await Collection.deleteMany({ owner: target._id });
   await Recipe.updateMany({}, { $pull: { savedBy: target._id, reviews: { user: target._id } } });
   await target.deleteOne();
   res.json({ ok: true });
 });
 
 export default router;
+

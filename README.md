@@ -93,7 +93,7 @@ The tests cover recipe response shaping and draft visibility rules (guest, user 
 1. Import the GitHub repository in Vercel. The Vite preset builds the frontend into `dist`.
 2. Add the environment variables above for the Production environment.
 3. In MongoDB Atlas, allow access from `0.0.0.0/0` (Vercel's IP addresses change).
-4. Deploy. `api/[...path].js` runs the Express app as a function, and `vercel.json` routes `/api/*` to it.
+4. Deploy. `api/index.js` runs the Express app as a function, and `vercel.json` routes `/api/*` to it.
 
 ## Requirements coverage
 
@@ -116,3 +116,4 @@ The original brief asked for Django. This project implements the same features w
 
 - Sample recipe photos come from Wikipedia and Wikimedia Commons. Check their licences before reuse.
 - This is a portfolio project. It has no email verification or password reset.
+
