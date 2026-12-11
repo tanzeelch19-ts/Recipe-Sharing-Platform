@@ -67,7 +67,10 @@ router.post("/:id/recipes/:recipeId", requireAuth, async (req, res) => {
   }
   const c = await Collection.findOne({ _id: id, owner: req.user._id });
   if (!c) return res.status(404).json({ message: "Collection not found." });
-  const exists = await Recipe.exists({ _id: recipeId });
+  const exists = await Recipe.exists({
+    _id: recipeId,
+    $or: [{ status: "published" }, { owner: req.user._id }],
+  });
   if (!exists) return res.status(404).json({ message: "Recipe not found." });
 
   const has = c.recipes.some((r) => String(r) === recipeId);

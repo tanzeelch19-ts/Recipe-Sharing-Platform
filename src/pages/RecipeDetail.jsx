@@ -55,6 +55,7 @@ export default function RecipeDetail() {
       setRecipe(cached);
       setLoadState("ready");
     } else {
+      setRecipe(null);
       setLoadState("loading");
     }
 
@@ -352,4 +353,5 @@ export default function RecipeDetail() {
     </article>
   );
 }
+
 

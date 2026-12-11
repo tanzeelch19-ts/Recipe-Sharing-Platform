@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useCallback, useEffect, useMemo, useState } from "react";
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useToast } from "./ToastContext.jsx";
@@ -10,22 +10,25 @@ export function CollectionProvider({ children }) {
   const toast = useToast();
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(false);
+  const epoch = useRef(0);
 
   // Server se: meri collections + doosron ki public collections
   const refresh = useCallback(async () => {
+    const token = ++epoch.current;
     setLoading(true);
     try {
       const d = await api.get("/collections");
-      setCollections(d.collections);
+      if (token === epoch.current) setCollections(d.collections);
     } catch {
-      setCollections([]);
+      if (token === epoch.current) setCollections([]);
     } finally {
-      setLoading(false);
+      if (token === epoch.current) setLoading(false);
     }
   }, []);
 
   // User badalne par list reset aur reload (private collections kisi aur ko na dikhein)
   useEffect(() => {
+    epoch.current += 1;
     setCollections([]);
     if (!authLoading) refresh();
   }, [user?.id, authLoading, refresh]);

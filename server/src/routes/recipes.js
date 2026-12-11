@@ -2,10 +2,25 @@
 import mongoose from "mongoose";
 import { z } from "zod";
 import Recipe, { CATEGORIES, CUISINES, DIFFICULTIES, DIETARY } from "../models/Recipe.js";
+import Collection from "../models/Collection.js";
 import { requireAuth } from "../middleware/auth.js";
 import { shapeRecipe } from "../utils/shape.js";
 
 const router = Router();
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+// Query ka integer param: khali ho to fallback, galat ho to 400
+function intParam(value, { fallback, max, name }) {
+  if (value === undefined || value === "") return fallback;
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 1) throw httpError(400, `${name} must be a whole number of 1 or more.`);
+  return Math.min(n, max);
+}
 
 const isAdmin = (user) => user?.role === "admin";
 const isOwner = (recipe, user) => Boolean(user) && String(recipe.owner) === String(user._id);
@@ -63,18 +78,18 @@ router.get("/", async (req, res) => {
   const q = String(req.query.q ?? "").trim();
   const tab = String(req.query.tab ?? "all");
   const sort = String(req.query.sort ?? "newest");
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 12));
+  const page = intParam(req.query.page, { fallback: 1, max: 100000, name: "page" });
+  const limit = intParam(req.query.limit, { fallback: 12, max: 50, name: "limit" });
 
   const conditions = [visibleFilter(req.user)];
   if (req.query.category) conditions.push({ category: String(req.query.category) });
   if (req.query.cuisine) conditions.push({ cuisine: String(req.query.cuisine) });
   if (req.query.difficulty) conditions.push({ difficulty: String(req.query.difficulty) });
   if (req.query.dietary) conditions.push({ dietary: String(req.query.dietary) });
-  if (req.query.maxTime) {
-    conditions.push({
-      $expr: { $lte: [{ $add: ["$prepTime", "$cookTime"] }, Number(req.query.maxTime)] },
-    });
+  if (req.query.maxTime !== undefined && req.query.maxTime !== "") {
+    const maxTime = Number(req.query.maxTime);
+    if (!Number.isFinite(maxTime) || maxTime < 0) throw httpError(400, "maxTime must be a number of minutes.");
+    conditions.push({ $expr: { $lte: [{ $add: ["$prepTime", "$cookTime"] }, maxTime] } });
   }
   if (tab === "saved") {
     if (!req.user) return res.status(401).json({ message: "Log in to see saved recipes." });
@@ -154,6 +169,7 @@ router.delete("/:id", requireAuth, async (req, res) => {
   if (!canEdit(recipe, req.user)) {
     return res.status(403).json({ message: "You can only delete your own recipes." });
   }
+  await Collection.updateMany({ recipes: recipe._id }, { $pull: { recipes: recipe._id } });
   await recipe.deleteOne();
   res.json({ ok: true });
 });
@@ -206,24 +222,36 @@ router.post("/:id/reviews", requireAuth, async (req, res) => {
   const { rating, text } = reviewInput.parse(req.body);
   const recipe = await loadVisible(req.params.id, req.user);
   if (!recipe) return res.status(404).json({ message: "Recipe not found." });
+  if (isOwner(recipe, req.user)) {
+    return res.status(403).json({ message: "You cannot review your own recipe." });
+  }
 
+  // Ek single atomic update: purana review (agar ho) filter hota hai, naya add hota hai.
+  // Pipeline update ek document par atomic chalta hai, is liye do dafa submit par bhi duplicate nahi banta,
+  // aur beech mein fail hone par purana review bhi delete nahi hota.
   const uid = req.user._id;
-  await Recipe.updateOne({ _id: recipe._id }, { $pull: { reviews: { user: uid } } });
-  await Recipe.updateOne(
-    { _id: recipe._id },
+  const now = new Date();
+  const review = {
+    _id: new mongoose.Types.ObjectId(),
+    user: uid,
+    userName: req.user.name,
+    rating,
+    text,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await Recipe.updateOne({ _id: recipe._id }, [
     {
-      $push: {
+      $set: {
         reviews: {
-          user: uid,
-          userName: req.user.name,
-          rating,
-          text,
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          $concatArrays: [
+            { $filter: { input: "$reviews", as: "r", cond: { $ne: ["$$r.user", uid] } } },
+            [{ $literal: review }],
+          ],
         },
       },
-    }
-  );
+    },
+  ], { updatePipeline: true });
   const fresh = await Recipe.findById(recipe._id).lean();
   res.status(201).json({ recipe: shapeRecipe(fresh) });
 });
@@ -243,5 +271,3 @@ router.delete("/:id/reviews/:reviewId", requireAuth, async (req, res) => {
 });
 
 export default router;
-
-
